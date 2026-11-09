@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/rand"
+	"encoding/base64"
 	"fmt"
 	"io"
 	"mime"
@@ -68,7 +70,14 @@ func (cfg *apiConfig) handlerUploadThumbnail(w http.ResponseWriter, r *http.Requ
 	fileExtensionRaw, _ := strings.CutPrefix(mediaType, "image/")
 	fileExtension := strings.ToLower(fileExtensionRaw)
 
-	filePath := filepath.Join(cfg.assetsRoot, fmt.Sprintf("%v.%v", videoID.String(), fileExtension))
+	randBytes := make([]byte, 32)
+	if _, err := rand.Read(randBytes); err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Couldn't create random bytes for filename", err)
+		return
+	}
+	fileName := base64.RawURLEncoding.EncodeToString(randBytes)
+
+	filePath := filepath.Join(cfg.assetsRoot, fmt.Sprintf("%v.%v", fileName, fileExtension))
 	f, err := os.Create(filePath)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, fmt.Sprintf("Couldn't create file: %v", filePath), err)
@@ -80,7 +89,7 @@ func (cfg *apiConfig) handlerUploadThumbnail(w http.ResponseWriter, r *http.Requ
 		respondWithError(w, http.StatusInternalServerError, "Unable to write bytes to file", err)
 		return
 	}
-	dataURL := fmt.Sprintf("http://localhost:%v/assets/%v.%v", cfg.port, videoID.String(), fileExtension)
+	dataURL := fmt.Sprintf("http://localhost:%v/%v", cfg.port, filePath)
 
 	// base64Thumbnail := base64.StdEncoding.EncodeToString(bytes)
 	// dataURL := fmt.Sprintf("data:%v;base64,%v", mediaType, base64Thumbnail)
